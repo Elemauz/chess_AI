@@ -1,0 +1,5 @@
+PyQt6>=6.11
+matplotlib>=3.10
+networkx>=3.6
+psutil>=7.0
+pytest>=9.0

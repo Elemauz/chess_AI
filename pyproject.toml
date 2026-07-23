@@ -1,0 +1,9 @@
+[project]
+name = "chess-ai-lab"
+version = "0.1.0"
+description = "Laboratorio didactico de Minimax, Backtracking y Poda Alfa-Beta aplicados al ajedrez"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
