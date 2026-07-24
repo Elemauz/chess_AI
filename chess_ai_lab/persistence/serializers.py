@@ -9,6 +9,7 @@ de las reglas. Evita duplicar logica de (de)serializacion de Piece/MoveType/prom
 
 from dataclasses import asdict
 
+from chess_ai_lab.algorithms.engine_backend import EngineBackend
 from chess_ai_lab.application.experiment_config import ExperimentConfig
 from chess_ai_lab.domain.enums import Color
 from chess_ai_lab.domain.game_state import GameState
@@ -18,12 +19,14 @@ from chess_ai_lab.domain.move import Move
 def config_to_dict(config: ExperimentConfig) -> dict:
     data = asdict(config)
     data["player_color"] = config.player_color.name
+    data["engine_backend"] = config.engine_backend.value
     return data
 
 
 def config_from_dict(data: dict) -> ExperimentConfig:
     data = dict(data)
     data["player_color"] = Color[data["player_color"]]
+    data["engine_backend"] = EngineBackend(data.get("engine_backend", EngineBackend.PYTHON.value))
     return ExperimentConfig(**data)
 
 

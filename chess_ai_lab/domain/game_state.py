@@ -7,6 +7,7 @@ mantiene el historial de jugadas jugadas y el resultado cacheado de la partida.
 from dataclasses import dataclass, field
 
 from chess_ai_lab.domain.board import Board
+from chess_ai_lab.domain.board_protocol import BoardLike
 from chess_ai_lab.domain.enums import Color, GameResult
 from chess_ai_lab.domain.move import Move
 from chess_ai_lab.domain.rules_engine import RulesEngine
@@ -14,7 +15,10 @@ from chess_ai_lab.domain.rules_engine import RulesEngine
 
 @dataclass
 class GameState:
-    board: Board = field(default_factory=Board)
+    # El default sigue siendo el Board Python real; el tipo se declara como BoardLike
+    # para que una busqueda Hybrid pueda construir un GameState "sombra" con
+    # NativeBoardAdapter sin que esta clase (ni RulesEngine) necesiten saberlo.
+    board: BoardLike = field(default_factory=Board)
     rules: RulesEngine = field(default_factory=RulesEngine)
     move_history: list[Move] = field(default_factory=list)
 

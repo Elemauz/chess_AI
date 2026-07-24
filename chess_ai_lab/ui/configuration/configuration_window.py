@@ -2,11 +2,13 @@
 ExperimentConfig (via la senal `start_requested`); no conoce GameSession, EventBus ni
 ningun algoritmo concreto -- de eso se encarga quien reciba la senal (bootstrap.py)."""
 
-from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QStandardItem, QStandardItemModel
 from PyQt6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
+    QLabel,
     QLineEdit,
     QMainWindow,
     QPushButton,
@@ -15,11 +17,15 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from chess_ai_lab.algorithms import native as native_bridge
+from chess_ai_lab.algorithms.engine_backend import EngineBackend
 from chess_ai_lab.algorithms.evaluation.evaluator_registry import available_evaluators
 from chess_ai_lab.application.difficulty_profile import available_difficulties, get_difficulty_profile
 from chess_ai_lab.application.experiment_config import ExperimentConfig
 from chess_ai_lab.domain.enums import Color
 from chess_ai_lab.ui.configuration.algorithm_toggles_form import AlgorithmTogglesForm
+
+_NATIVE_REQUIRED_BACKENDS = {EngineBackend.CPP, EngineBackend.HYBRID, EngineBackend.BENCHMARK}
 
 
 class ConfigurationWindow(QMainWindow):
@@ -35,6 +41,12 @@ class ConfigurationWindow(QMainWindow):
 
         self.label_edit = QLineEdit("experimento")
         form_layout.addRow("Etiqueta del experimento:", self.label_edit)
+
+        self.engine_backend_combo = self._build_engine_backend_combo()
+        form_layout.addRow("Motor de IA:", self.engine_backend_combo)
+        self.native_status_label = QLabel()
+        self._refresh_native_status_label()
+        form_layout.addRow("", self.native_status_label)
 
         self.difficulty_combo = QComboBox()
         self.difficulty_combo.addItems(available_difficulties())
@@ -74,6 +86,34 @@ class ConfigurationWindow(QMainWindow):
 
         self.difficulty_combo.currentTextChanged.connect(self._apply_difficulty_preset)
 
+    def _build_engine_backend_combo(self) -> QComboBox:
+        combo = QComboBox()
+        model = QStandardItemModel(combo)
+        native_ok = native_bridge.is_available()
+        for backend in EngineBackend:
+            label = backend.label_es
+            item = QStandardItem(label)
+            item.setData(backend, Qt.ItemDataRole.UserRole)
+            if backend in _NATIVE_REQUIRED_BACKENDS and not native_ok:
+                item.setEnabled(False)
+                item.setText(f"{label} (requiere compilar native/)")
+            model.appendRow(item)
+        combo.setModel(model)
+        combo.setCurrentIndex(0)  # Python siempre disponible y por defecto
+        return combo
+
+    def _refresh_native_status_label(self) -> None:
+        if native_bridge.is_available():
+            self.native_status_label.setText("Motor nativo detectado: C++ / Híbrido / Benchmark disponibles.")
+        else:
+            self.native_status_label.setText(
+                "Motor nativo no compilado: solo Python disponible "
+                "(ver native/README.md para compilar C++/Híbrido/Benchmark)."
+            )
+
+    def selected_engine_backend(self) -> EngineBackend:
+        return self.engine_backend_combo.currentData(Qt.ItemDataRole.UserRole)
+
     def _apply_difficulty_preset(self, difficulty_name: str) -> None:
         profile = get_difficulty_profile(difficulty_name)
         self.depth_spin.setValue(profile.search_depth)
@@ -81,6 +121,7 @@ class ConfigurationWindow(QMainWindow):
     def build_config(self) -> ExperimentConfig:
         toggles = self.toggles_form
         return ExperimentConfig(
+            engine_backend=self.selected_engine_backend(),
             enable_alpha_beta_pruning=toggles.alpha_beta_checkbox.isChecked(),
             search_depth=self.depth_spin.value(),
             enable_transposition_table=toggles.tt_checkbox.isChecked(),

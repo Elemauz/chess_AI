@@ -4,30 +4,38 @@ dos caminos distintos que llegan a la MISMA posicion comparten un unico nodo: el
 deja de ser un arbol y pasa a ser un DAG, exponiendo visualmente las transposiciones
 que la Tabla de Transposicion esta explotando.
 
-Misma excepcion documentada que SearchTree: observador del EventBus, dependencia de
-un solo sentido hacia `instrumentation`.
+Misma excepcion documentada que SearchTree: traductor de eventos a estructura,
+alimentado exclusivamente por AnalysisEventDispatcher desde un unico hilo (nunca
+mutado desde el hilo de busqueda). `networkx.DiGraph` internamente es varios dicts
+relacionados (`_node`, `_adj`); ningun `list(...)` alrededor de una lectura puntual
+evita una lectura inconsistente si otro hilo pudiera seguir escribiendo -- por eso la
+correccion real es que nunca haya un segundo hilo escribiendo.
 """
 
 import networkx as nx
 
 from chess_ai_lab.instrumentation import events
-from chess_ai_lab.instrumentation.event_bus import EventBus
 
 
 class SearchGraph:
     def __init__(self) -> None:
         self.graph: nx.DiGraph = nx.DiGraph()
         self._node_id_to_hash: dict[int, int] = {}
+        self._handlers = {
+            events.SearchStarted: lambda e: self.clear(),
+            events.NodeVisited: self._on_node_visited,
+            events.NodeEvaluated: self._on_node_evaluated,
+            events.TranspositionTableProbed: self._on_tt_probed,
+        }
 
     def clear(self) -> None:
         self.graph.clear()
         self._node_id_to_hash.clear()
 
-    def subscribe_to(self, event_bus: EventBus) -> None:
-        event_bus.subscribe(events.SearchStarted, lambda e: self.clear())
-        event_bus.subscribe(events.NodeVisited, self._on_node_visited)
-        event_bus.subscribe(events.NodeEvaluated, self._on_node_evaluated)
-        event_bus.subscribe(events.TranspositionTableProbed, self._on_tt_probed)
+    def handle_event(self, event: events.SearchEvent) -> None:
+        handler = self._handlers.get(type(event))
+        if handler is not None:
+            handler(event)
 
     def _on_node_visited(self, event: events.NodeVisited) -> None:
         state_hash = event.state_hash

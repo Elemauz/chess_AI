@@ -7,6 +7,7 @@ from chess_ai_lab.application.search_strategy_builder import build_search_compon
 from chess_ai_lab.datastructures.null_transposition_table import NullTranspositionTable
 from chess_ai_lab.datastructures.transposition_table import TranspositionTable
 from chess_ai_lab.domain.game_state import GameState
+from tests.conftest import drain_components
 
 
 def test_builder_wires_alpha_beta_with_all_toggles_enabled():
@@ -21,6 +22,7 @@ def test_builder_wires_alpha_beta_with_all_toggles_enabled():
     assert components.avl_index is not None
 
     result = components.strategy.find_best_move(GameState(), depth=config.search_depth)
+    drain_components(components)
     snapshot = components.metrics_collector.snapshot()
     assert result.best_move is not None
     assert snapshot.nodes_visited == result.nodes_visited
@@ -56,6 +58,7 @@ def test_transposition_table_hits_are_reflected_in_metrics():
     config = ExperimentConfig(search_depth=3)
     components = build_search_components(config)
     components.strategy.find_best_move(GameState(), depth=config.search_depth)
+    drain_components(components)
     snapshot = components.metrics_collector.snapshot()
     assert (snapshot.tt_hits + snapshot.tt_misses) > 0
     assert snapshot.tt_stores > 0

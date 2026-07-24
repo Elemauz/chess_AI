@@ -12,11 +12,16 @@ simple de exponer el concepto en la UI sin bifurcar la logica interna de grafica
 
 from dataclasses import dataclass, field
 
+from chess_ai_lab.algorithms.engine_backend import EngineBackend
 from chess_ai_lab.domain.enums import Color
 
 
 @dataclass(slots=True)
 class ExperimentConfig:
+    # Motor de IA: Python / C++ / Hibrido / Benchmark (ver engine_backend.py).
+    # BENCHMARK no inicia una partida: bootstrap.py abre el panel comparativo en su lugar.
+    engine_backend: EngineBackend = EngineBackend.PYTHON
+
     # Algoritmo
     enable_alpha_beta_pruning: bool = True  # False = Minimax puro (sin poda)
     search_depth: int = 3

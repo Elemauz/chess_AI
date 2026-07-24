@@ -6,6 +6,7 @@ from chess_ai_lab.algorithms.move_ordering.mvv_lva import MvvLvaOrdering
 from chess_ai_lab.datastructures.null_transposition_table import NullTranspositionTable
 from chess_ai_lab.datastructures.zobrist_hashing import ZobristHasher
 from chess_ai_lab.domain.game_state import GameState
+from chess_ai_lab.instrumentation.analysis_event_dispatcher import AnalysisEventDispatcher
 from chess_ai_lab.instrumentation.event_bus import EventBus
 from chess_ai_lab.instrumentation.instrumented_search import InstrumentedSearch
 from chess_ai_lab.instrumentation.metrics_collector import MetricsCollector
@@ -14,7 +15,8 @@ from chess_ai_lab.instrumentation.resource_monitor import ResourceMonitor
 
 def test_instrumented_search_feeds_metrics_collector():
     bus = EventBus()
-    collector = MetricsCollector(bus)
+    collector = MetricsCollector()
+    dispatcher = AnalysisEventDispatcher(bus, [collector])
     raw_engine = AlphaBetaSearch(
         evaluation_function=MaterialEvaluator(),
         move_ordering=MvvLvaOrdering(),
@@ -24,6 +26,7 @@ def test_instrumented_search_feeds_metrics_collector():
     engine = InstrumentedSearch(raw_engine, bus)
 
     result = engine.find_best_move(GameState(), depth=3)
+    dispatcher.drain_and_dispatch()
     snapshot = collector.snapshot()
 
     assert snapshot.nodes_visited == result.nodes_visited
@@ -37,7 +40,8 @@ def test_instrumented_search_feeds_metrics_collector():
 
 def test_resource_monitor_publishes_samples_consumed_by_metrics_collector():
     bus = EventBus()
-    collector = MetricsCollector(bus)
+    collector = MetricsCollector()
+    dispatcher = AnalysisEventDispatcher(bus, [collector])
     monitor = ResourceMonitor(bus, interval_seconds=0.05)
     monitor.start()
     try:
@@ -45,5 +49,6 @@ def test_resource_monitor_publishes_samples_consumed_by_metrics_collector():
     finally:
         monitor.stop()
 
+    dispatcher.drain_and_dispatch()
     snapshot = collector.snapshot()
     assert snapshot.memory_mb > 0

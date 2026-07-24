@@ -7,6 +7,7 @@ from chess_ai_lab.datastructures.search_graph import SearchGraph
 from chess_ai_lab.datastructures.search_tree import SearchTree
 from chess_ai_lab.datastructures.zobrist_hashing import ZobristHasher
 from chess_ai_lab.domain.game_state import GameState
+from chess_ai_lab.instrumentation.analysis_event_dispatcher import AnalysisEventDispatcher
 from chess_ai_lab.instrumentation.event_bus import EventBus
 from chess_ai_lab.instrumentation.instrumented_search import InstrumentedSearch
 
@@ -16,9 +17,7 @@ def _run_instrumented_search(depth=3):
     tree = SearchTree()
     graph = SearchGraph()
     avl_index = AvlPositionIndex()
-    tree.subscribe_to(bus)
-    graph.subscribe_to(bus)
-    avl_index.subscribe_to(bus)
+    dispatcher = AnalysisEventDispatcher(bus, [tree, graph, avl_index])
 
     raw_engine = AlphaBetaSearch(
         evaluation_function=MaterialEvaluator(),
@@ -28,6 +27,10 @@ def _run_instrumented_search(depth=3):
     )
     engine = InstrumentedSearch(raw_engine, bus)
     result = engine.find_best_move(GameState(), depth=depth)
+    # En la app real, un unico hilo (la UI) drena el bus; en el test, tras terminar
+    # la busqueda, drenamos sincronicamente en el mismo hilo -- sigue siendo seguro
+    # porque nada mas esta corriendo concurrentemente en este punto.
+    dispatcher.drain_and_dispatch()
     return result, tree, graph, avl_index
 
 

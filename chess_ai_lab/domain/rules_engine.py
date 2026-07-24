@@ -6,7 +6,7 @@ y RulesEngine conozca "que jugadas son legales" (no dejar al propio rey en jaque
 cada jugada pseudo-legal sin necesidad de clonar el tablero.
 """
 
-from chess_ai_lab.domain.board import Board
+from chess_ai_lab.domain.board_protocol import BoardLike
 from chess_ai_lab.domain.enums import Color, GameResult, PieceType
 from chess_ai_lab.domain.move import Move
 
@@ -14,7 +14,7 @@ _MINOR_PIECES = (PieceType.KNIGHT, PieceType.BISHOP)
 
 
 class RulesEngine:
-    def generate_legal_moves(self, board: Board, color: Color) -> list[Move]:
+    def generate_legal_moves(self, board: BoardLike, color: Color) -> list[Move]:
         legal_moves = []
         for move in board.generate_pseudo_legal_moves(color):
             undo = board.make_move(move)
@@ -23,22 +23,22 @@ class RulesEngine:
             board.unmake_move(undo)
         return legal_moves
 
-    def is_in_check(self, board: Board, color: Color) -> bool:
+    def is_in_check(self, board: BoardLike, color: Color) -> bool:
         return board.is_in_check(color)
 
-    def is_checkmate(self, board: Board, color: Color) -> bool:
+    def is_checkmate(self, board: BoardLike, color: Color) -> bool:
         return board.is_in_check(color) and not self.generate_legal_moves(board, color)
 
-    def is_stalemate(self, board: Board, color: Color) -> bool:
+    def is_stalemate(self, board: BoardLike, color: Color) -> bool:
         return not board.is_in_check(color) and not self.generate_legal_moves(board, color)
 
-    def is_fifty_move_draw(self, board: Board) -> bool:
+    def is_fifty_move_draw(self, board: BoardLike) -> bool:
         return board.halfmove_clock >= 100  # 100 medios-movimientos = 50 jugadas completas
 
-    def is_threefold_repetition(self, board: Board) -> bool:
+    def is_threefold_repetition(self, board: BoardLike) -> bool:
         return board.repetition_count() >= 3
 
-    def is_insufficient_material(self, board: Board) -> bool:
+    def is_insufficient_material(self, board: BoardLike) -> bool:
         pieces = [p for p in board.squares if p is not None]
         non_king = [p for p in pieces if p.piece_type is not PieceType.KING]
         if not non_king:
@@ -47,7 +47,7 @@ class RulesEngine:
             return True
         return False
 
-    def game_result(self, board: Board, side_to_move: Color) -> GameResult:
+    def game_result(self, board: BoardLike, side_to_move: Color) -> GameResult:
         if self.is_checkmate(board, side_to_move):
             return GameResult.BLACK_WINS if side_to_move is Color.WHITE else GameResult.WHITE_WINS
         if self.is_stalemate(board, side_to_move):
@@ -60,5 +60,5 @@ class RulesEngine:
             return GameResult.DRAW_INSUFFICIENT_MATERIAL
         return GameResult.IN_PROGRESS
 
-    def is_game_over(self, board: Board, side_to_move: Color) -> bool:
+    def is_game_over(self, board: BoardLike, side_to_move: Color) -> bool:
         return self.game_result(board, side_to_move) is not GameResult.IN_PROGRESS
